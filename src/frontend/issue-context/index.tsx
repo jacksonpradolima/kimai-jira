@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ForgeReconciler, { Text } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 import { IssueContextView, TimerState, Timesheet } from './IssueContextView';
+import { normalizeClockTime } from '../../shared/validation';
 
 function formatElapsedTime(startedAt: string | undefined, now: number): string {
   const startMilliseconds = startedAt ? new Date(startedAt).getTime() : now;
@@ -73,7 +74,11 @@ const App = () => {
   const [now, setNow] = useState(() => Date.now());
   const timerActionInFlight = useRef(false);
   const manualEntryInFlight = useRef(false);
-  const totalManualDuration = manualTotalDuration(manualStartTime, manualEndTime);
+  const normalizedStartTime = normalizeClockTime(manualStartTime);
+  const normalizedEndTime = normalizeClockTime(manualEndTime);
+  const totalManualDuration = normalizedStartTime && normalizedEndTime
+    ? manualTotalDuration(normalizedStartTime, normalizedEndTime)
+    : '—';
 
   useEffect(() => {
     view.getContext()
@@ -213,7 +218,7 @@ const App = () => {
   };
 
   const handleCreateManualEntry = async () => {
-    if (manualEntryInFlight.current || !selectedKimaiCustomerId || totalManualDuration === '—') return;
+    if (manualEntryInFlight.current || !selectedKimaiCustomerId || !normalizedStartTime || !normalizedEndTime || totalManualDuration === '—') return;
     manualEntryInFlight.current = true;
     setIsManualEntryPending(true);
     try {
@@ -222,9 +227,9 @@ const App = () => {
         description: manualDescription,
         duration: totalManualDuration,
         date: manualDate,
-        startTime: manualStartTime,
-        endTime: manualEndTime,
-        timezoneOffsetMinutes: timezoneOffsetForManualStart(manualDate, manualStartTime),
+        startTime: normalizedStartTime,
+        endTime: normalizedEndTime,
+        timezoneOffsetMinutes: timezoneOffsetForManualStart(manualDate, normalizedStartTime),
         billable: manualBillable,
       })) as { ok?: boolean; error?: string; timesheet?: { id?: number } };
       if (!result.ok) {
