@@ -89,3 +89,22 @@ export function addSecondsToIso(startIso: string, seconds: number): string {
   }
   return new Date(start.getTime() + seconds * 1000).toISOString();
 }
+
+const CLOCK_TIME_PATTERN = /^(\d{1,2}):?(\d{2})$/;
+
+/**
+ * Converts a typed clock time such as "13:30", "1330", or "905" into
+ * "HH:MM". Returns `null` when the input is not a time of day.
+ */
+export function normalizeClockTime(input: string): string | null {
+  const match = CLOCK_TIME_PATTERN.exec(input.trim());
+  if (!match) {
+    return null;
+  }
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) {
+    return null;
+  }
+  return `${String(hours).padStart(2, '0')}:${match[2]}`;
+}

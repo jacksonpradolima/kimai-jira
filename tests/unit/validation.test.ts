@@ -1,4 +1,4 @@
-import { parseDurationToSeconds, formatSecondsAsHHMM, addSecondsToIso, isValidIsoDate } from '../../src/shared/validation';
+import { parseDurationToSeconds, formatSecondsAsHHMM, addSecondsToIso, isValidIsoDate, normalizeClockTime } from '../../src/shared/validation';
 
 describe('parseDurationToSeconds', () => {
   it('parses HH:MM format', () => {
@@ -49,4 +49,27 @@ describe('addSecondsToIso', () => {
   it('throws for an invalid start date', () => {
     expect(() => addSecondsToIso('invalid', 60)).toThrow(RangeError);
   });
+});
+
+describe('normalizeClockTime', () => {
+  it.each([
+    ['13:30', '13:30'],
+    ['1330', '13:30'],
+    ['1311', '13:11'],
+    ['1410', '14:10'],
+    ['9:05', '09:05'],
+    ['905', '09:05'],
+    ['00:00', '00:00'],
+    ['2359', '23:59'],
+    [' 13:30 ', '13:30'],
+  ])('normalizes %p to %p', (input, expected) => {
+    expect(normalizeClockTime(input)).toBe(expected);
+  });
+
+  it.each(['', '13', '14:75', '2400', '24:00', '1:5', '13:300', '13-30', 'ab:cd', '13:3'])(
+    'rejects %p',
+    (input) => {
+      expect(normalizeClockTime(input)).toBeNull();
+    },
+  );
 });
