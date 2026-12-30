@@ -1,4 +1,4 @@
-import { parseDurationToSeconds, formatSecondsAsHHMM, addSecondsToIso, isValidIsoDate, normalizeClockTime, describeClockTimeProblem } from '../../src/shared/validation';
+import { parseDurationToSeconds, formatSecondsAsHHMM, addSecondsToIso, isValidIsoDate, normalizeClockTime, describeClockTimeProblem, manualTimePeriod } from '../../src/shared/validation';
 
 describe('parseDurationToSeconds', () => {
   it('parses HH:MM format', () => {
@@ -58,7 +58,6 @@ describe('normalizeClockTime', () => {
     ['1311', '13:11'],
     ['1410', '14:10'],
     ['9:05', '09:05'],
-    ['905', '09:05'],
     ['00:00', '00:00'],
     ['2359', '23:59'],
     [' 13:30 ', '13:30'],
@@ -66,12 +65,12 @@ describe('normalizeClockTime', () => {
     expect(normalizeClockTime(input)).toBe(expected);
   });
 
-  it.each(['', '13', '14:75', '2400', '24:00', '1:5', '13:300', '13-30', 'ab:cd', '13:3'])(
-    'rejects %p',
-    (input) => {
-      expect(normalizeClockTime(input)).toBeNull();
-    },
-  );
+  it.each([
+    '', '13', '14:75', '2400', '24:00', '1:5', '13:300', '13-30', 'ab:cd', '13:3',
+    '905', '133', '130', '13:60', '1360', '01:30 PM', '1:30 PM', '12:00 AM',
+  ])('rejects %p', (input) => {
+    expect(normalizeClockTime(input)).toBeNull();
+  });
 });
 
 describe('describeClockTimeProblem', () => {
@@ -89,5 +88,32 @@ describe('describeClockTimeProblem', () => {
 
   it('explains an incomplete time', () => {
     expect(describeClockTimeProblem('13', 'end time')).toBe('Enter the end time as 13:30 or 1330.');
+  });
+});
+
+describe('manualTimePeriod', () => {
+  it('normalizes both times and formats the duration', () => {
+    expect(manualTimePeriod('2026-08-30', '1330', '1500')).toMatchObject({
+      startTime: '13:30',
+      endTime: '15:00',
+      duration: '01:30:00',
+    });
+  });
+
+  it('wraps a period that crosses midnight', () => {
+    expect(manualTimePeriod('2026-08-30', '2330', '0030')?.duration).toBe('01:00:00');
+  });
+
+  it('uses the timezone offset at the selected start', () => {
+    expect(manualTimePeriod('2026-08-30', '1330', '1500')?.timezoneOffsetMinutes)
+      .toBe(new Date('2026-08-30T13:30:00').getTimezoneOffset());
+  });
+
+  it.each([
+    ['an invalid start', '14:75', '15:00'],
+    ['an empty end', '1330', ''],
+    ['equal times', '1330', '13:30'],
+  ])('returns null for %s', (_reason, startTime, endTime) => {
+    expect(manualTimePeriod('2026-08-30', startTime, endTime)).toBeNull();
   });
 });

@@ -218,6 +218,7 @@ function ManualTimeEntry({
   isPending, message, onCustomerChange, onDescriptionChange, onDateChange,
   onStartTimeChange, onEndTimeChange, onManageConnection, onBillableChange, onCreate,
 }: ManualTimeEntryProps) {
+  // Uncontrolled time fields: Forge UI Kit returns a controlled `value` late, and the browser then drops typed characters.
   const [initialStartTime] = useState(startTime);
   const [initialEndTime] = useState(endTime);
   const [startTimeBlurred, setStartTimeBlurred] = useState(false);
@@ -255,12 +256,12 @@ function ManualTimeEntry({
         </FormSection>
         <FormSection>
           <Label labelFor="manual-start-time">Start time</Label>
-          <Textfield id="manual-start-time" type="text" placeholder="13:30" maxLength={5} defaultValue={initialStartTime} isInvalid={startTimeBlurred && Boolean(startTimeProblem)} onFocus={() => setStartTimeBlurred(false)} onBlur={() => setStartTimeBlurred(true)} onChange={(event: { target: { value?: unknown } }) => onStartTimeChange(String(event.target.value ?? ''))} />
+          <Textfield id="manual-start-time" type="text" placeholder="13:30" defaultValue={initialStartTime} isInvalid={startTimeBlurred && Boolean(startTimeProblem)} onFocus={() => setStartTimeBlurred(false)} onBlur={() => setStartTimeBlurred(true)} onChange={(event: { target: { value?: unknown } }) => onStartTimeChange(String(event.target.value ?? ''))} />
           {startTimeBlurred && startTimeProblem && <ErrorMessage>{startTimeProblem}</ErrorMessage>}
         </FormSection>
         <FormSection>
           <Label labelFor="manual-end-time">End time</Label>
-          <Textfield id="manual-end-time" type="text" placeholder="13:30" maxLength={5} defaultValue={initialEndTime} isInvalid={endTimeBlurred && Boolean(endTimeProblem)} onFocus={() => setEndTimeBlurred(false)} onBlur={() => setEndTimeBlurred(true)} onChange={(event: { target: { value?: unknown } }) => onEndTimeChange(String(event.target.value ?? ''))} />
+          <Textfield id="manual-end-time" type="text" placeholder="13:30" defaultValue={initialEndTime} isInvalid={endTimeBlurred && Boolean(endTimeProblem)} onFocus={() => setEndTimeBlurred(false)} onBlur={() => setEndTimeBlurred(true)} onChange={(event: { target: { value?: unknown } }) => onEndTimeChange(String(event.target.value ?? ''))} />
           {endTimeBlurred && endTimeProblem && <ErrorMessage>{endTimeProblem}</ErrorMessage>}
         </FormSection>
       </Inline>

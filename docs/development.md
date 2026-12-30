@@ -97,6 +97,8 @@ See [the deployment guide's demo-site recovery steps](deployment.md#3-deploy-and
 npx forge tunnel
 ```
 
+Forge UI Kit returns a controlled `value` late. Use `defaultValue` for fields the user types into, and normalize the value before use.
+
 ## Linting Forge-specific issues
 
 ```bash

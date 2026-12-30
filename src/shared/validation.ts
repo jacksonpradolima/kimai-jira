@@ -90,10 +90,10 @@ export function addSecondsToIso(startIso: string, seconds: number): string {
   return new Date(start.getTime() + seconds * 1000).toISOString();
 }
 
-const CLOCK_TIME_PATTERN = /^(\d{1,2}):?(\d{2})$/;
+const CLOCK_TIME_PATTERN = /^(\d{1,2}(?=:)|\d{2}):?(\d{2})$/;
 
 /**
- * Converts a typed clock time such as "13:30", "1330", or "905" into
+ * Converts a typed clock time such as "13:30", "1330", or "9:05" into
  * "HH:MM". Returns `null` when the input is not a time of day.
  */
 export function normalizeClockTime(input: string): string | null {
@@ -115,4 +115,38 @@ export function normalizeClockTime(input: string): string | null {
  */
 export function describeClockTimeProblem(value: string, fieldName: string): string | undefined {
   return normalizeClockTime(value) === null ? `Enter the ${fieldName} as 13:30 or 1330.` : undefined;
+}
+
+/**
+ * Computes the values to save for a manual entry from its typed times. An end
+ * before the start falls on the next day. Returns `null` when a time is not a
+ * time of day or the period is empty.
+ */
+export function manualTimePeriod(
+  date: string,
+  startTime: string,
+  endTime: string,
+): { startTime: string; endTime: string; duration: string; timezoneOffsetMinutes: number } | null {
+  const start = normalizeClockTime(startTime);
+  const end = normalizeClockTime(endTime);
+  if (!start || !end) {
+    return null;
+  }
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const rawTotalMinutes = minutes(end) - minutes(start);
+  if (rawTotalMinutes === 0) {
+    return null;
+  }
+  const totalMinutes = rawTotalMinutes < 0 ? rawTotalMinutes + 24 * 60 : rawTotalMinutes;
+  // An ISO timestamp without a zone is interpreted in the browser's local timezone.
+  // Reading the offset from this selected date (rather than "now") handles DST changes.
+  const selectedLocalTime = new Date(`${date}T${start}:00`);
+  return {
+    startTime: start,
+    endTime: end,
+    duration: `${formatSecondsAsHHMM(totalMinutes * 60)}:00`,
+    timezoneOffsetMinutes: Number.isNaN(selectedLocalTime.getTime())
+      ? new Date().getTimezoneOffset()
+      : selectedLocalTime.getTimezoneOffset(),
+  };
 }
