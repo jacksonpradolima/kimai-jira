@@ -28,6 +28,10 @@ example, `[KJ-142] Implement Jira/Kimai synchronization`), while the user can ed
 date, start/end time, a read-only total duration calculated from that period, individual tags,
 and billable status. Add a tag to turn it into a removable tag chip; duplicate tags are ignored.
 
+Enter **Start time** and **End time** in 24-hour format, such as `13:30` or `9:05`. You can omit the
+colon if you type all four digits: `1330` or `0905`, not `905`. AM and PM are not supported. For
+1:30 PM, enter `13:30`.
+
 ## Webhook secret
 
 Use **Generate webhook secret** in the admin page before configuring the Kimai webhook. The

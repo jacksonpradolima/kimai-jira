@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ForgeReconciler, { Text } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 import { IssueContextView, TimerState, Timesheet } from './IssueContextView';
+import { manualTimePeriod } from '../../shared/validation';
 
 function formatElapsedTime(startedAt: string | undefined, now: number): string {
   const startMilliseconds = startedAt ? new Date(startedAt).getTime() : now;
@@ -28,28 +29,6 @@ function defaultManualDescription(timerState: TimerState | undefined): string {
   return `[${timerState.issueKey}] ${timerState.issueSummary}`;
 }
 
-function manualTotalDuration(startTime: string, endTime: string): string {
-  if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
-    return '—';
-  }
-  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-  const rawTotalMinutes = minutes(endTime) - minutes(startTime);
-  const totalMinutes = rawTotalMinutes < 0 ? rawTotalMinutes + 24 * 60 : rawTotalMinutes;
-  if (totalMinutes <= 0) return '—';
-  const hours = Math.floor(totalMinutes / 60);
-  const remainingMinutes = totalMinutes % 60;
-  return `${String(hours).padStart(2, '0')}:${String(remainingMinutes).padStart(2, '0')}:00`;
-}
-
-function timezoneOffsetForManualStart(date: string, time: string): number {
-  // An ISO timestamp without a zone is interpreted in the browser's local timezone.
-  // Reading the offset from this selected date (rather than "now") handles DST changes.
-  const selectedLocalTime = new Date(`${date}T${time}:00`);
-  return Number.isNaN(selectedLocalTime.getTime())
-    ? new Date().getTimezoneOffset()
-    : selectedLocalTime.getTimezoneOffset();
-}
-
 /** Forge integration for the issue-context panel. */
 const App = () => {
   const [state, setState] = useState<TimerState | undefined>(undefined);
@@ -73,7 +52,7 @@ const App = () => {
   const [now, setNow] = useState(() => Date.now());
   const timerActionInFlight = useRef(false);
   const manualEntryInFlight = useRef(false);
-  const totalManualDuration = manualTotalDuration(manualStartTime, manualEndTime);
+  const manualPeriod = manualTimePeriod(manualDate, manualStartTime, manualEndTime);
 
   useEffect(() => {
     view.getContext()
@@ -213,18 +192,18 @@ const App = () => {
   };
 
   const handleCreateManualEntry = async () => {
-    if (manualEntryInFlight.current || !selectedKimaiCustomerId || totalManualDuration === '—') return;
+    if (manualEntryInFlight.current || !selectedKimaiCustomerId || !manualPeriod) return;
     manualEntryInFlight.current = true;
     setIsManualEntryPending(true);
     try {
       const result = (await invoke('createManualTimeEntry', {
         customerId: selectedKimaiCustomerId,
         description: manualDescription,
-        duration: totalManualDuration,
+        duration: manualPeriod.duration,
         date: manualDate,
-        startTime: manualStartTime,
-        endTime: manualEndTime,
-        timezoneOffsetMinutes: timezoneOffsetForManualStart(manualDate, manualStartTime),
+        startTime: manualPeriod.startTime,
+        endTime: manualPeriod.endTime,
+        timezoneOffsetMinutes: manualPeriod.timezoneOffsetMinutes,
         billable: manualBillable,
       })) as { ok?: boolean; error?: string; timesheet?: { id?: number } };
       if (!result.ok) {
@@ -282,7 +261,7 @@ const App = () => {
       manualEndTime={manualEndTime}
       manualEntryMessage={manualEntryMessage}
       manualStartTime={manualStartTime}
-      manualTotalDuration={totalManualDuration}
+      manualTotalDuration={manualPeriod?.duration ?? '—'}
       selectedKimaiCustomerId={selectedKimaiCustomerId}
       activeTab={activeTab}
       state={{ ...state, runningTimesheet }}

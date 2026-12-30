@@ -1,4 +1,4 @@
-import { parseDurationToSeconds, formatSecondsAsHHMM, addSecondsToIso, isValidIsoDate } from '../../src/shared/validation';
+import { parseDurationToSeconds, formatSecondsAsHHMM, addSecondsToIso, isValidIsoDate, normalizeClockTime, describeClockTimeProblem, manualTimePeriod } from '../../src/shared/validation';
 
 describe('parseDurationToSeconds', () => {
   it('parses HH:MM format', () => {
@@ -48,5 +48,75 @@ describe('addSecondsToIso', () => {
 
   it('throws for an invalid start date', () => {
     expect(() => addSecondsToIso('invalid', 60)).toThrow(RangeError);
+  });
+});
+
+describe('normalizeClockTime', () => {
+  it.each([
+    ['13:30', '13:30'],
+    ['1330', '13:30'],
+    ['1311', '13:11'],
+    ['1410', '14:10'],
+    ['9:05', '09:05'],
+    ['00:00', '00:00'],
+    ['2359', '23:59'],
+    [' 13:30 ', '13:30'],
+  ])('normalizes %p to %p', (input, expected) => {
+    expect(normalizeClockTime(input)).toBe(expected);
+  });
+
+  it.each([
+    '', '13', '14:75', '2400', '24:00', '1:5', '13:300', '13-30', 'ab:cd', '13:3',
+    '905', '133', '130', '13:60', '1360', '01:30 PM', '1:30 PM', '12:00 AM',
+  ])('rejects %p', (input) => {
+    expect(normalizeClockTime(input)).toBeNull();
+  });
+});
+
+describe('describeClockTimeProblem', () => {
+  it('accepts a typed time', () => {
+    expect(describeClockTimeProblem('1330', 'start time')).toBeUndefined();
+  });
+
+  it('explains an invalid time', () => {
+    expect(describeClockTimeProblem('14:75', 'start time')).toBe('Enter the start time as 13:30 or 1330.');
+  });
+
+  it('explains an empty time', () => {
+    expect(describeClockTimeProblem('', 'end time')).toBe('Enter the end time as 13:30 or 1330.');
+  });
+
+  it('explains an incomplete time', () => {
+    expect(describeClockTimeProblem('13', 'end time')).toBe('Enter the end time as 13:30 or 1330.');
+  });
+});
+
+describe('manualTimePeriod', () => {
+  it('normalizes both times and formats the duration', () => {
+    expect(manualTimePeriod('2026-08-30', '1330', '1500')).toMatchObject({
+      startTime: '13:30',
+      endTime: '15:00',
+      duration: '01:30:00',
+    });
+  });
+
+  it('wraps a period that crosses midnight', () => {
+    expect(manualTimePeriod('2026-08-30', '2330', '0030')?.duration).toBe('01:00:00');
+  });
+
+  // jest.config.js sets the timezone to America/New_York.
+  it.each([
+    ['winter', '2026-01-15', 300],
+    ['summer', '2026-07-15', 240],
+  ])('uses the timezone offset of a selected %s date', (_season, date, offset) => {
+    expect(manualTimePeriod(date, '1330', '1500')?.timezoneOffsetMinutes).toBe(offset);
+  });
+
+  it.each([
+    ['an invalid start', '14:75', '15:00'],
+    ['an empty end', '1330', ''],
+    ['equal times', '1330', '13:30'],
+  ])('returns null for %s', (_reason, startTime, endTime) => {
+    expect(manualTimePeriod('2026-08-30', startTime, endTime)).toBeNull();
   });
 });

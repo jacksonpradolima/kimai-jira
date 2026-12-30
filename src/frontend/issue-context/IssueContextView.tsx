@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import { describeClockTimeProblem } from '../../shared/validation';
 import {
   Button,
   Box,
+  ErrorMessage,
   FormSection,
   Inline,
   Label,
@@ -215,6 +218,13 @@ function ManualTimeEntry({
   isPending, message, onCustomerChange, onDescriptionChange, onDateChange,
   onStartTimeChange, onEndTimeChange, onManageConnection, onBillableChange, onCreate,
 }: ManualTimeEntryProps) {
+  // Uncontrolled time fields: Forge UI Kit returns a controlled `value` late, and the browser then drops typed characters.
+  const [initialStartTime] = useState(startTime);
+  const [initialEndTime] = useState(endTime);
+  const [startTimeBlurred, setStartTimeBlurred] = useState(false);
+  const [endTimeBlurred, setEndTimeBlurred] = useState(false);
+  const startTimeProblem = describeClockTimeProblem(startTime, 'start time');
+  const endTimeProblem = describeClockTimeProblem(endTime, 'end time');
   const blockingReason = !state.personalTokenConfigured
     ? 'Add your personal Kimai API token before adding time.'
     : state.timerSetupError
@@ -225,9 +235,13 @@ function ManualTimeEntry({
           ? 'No Kimai customers are available.'
           : !selectedCustomer
             ? 'Select a Kimai customer.'
-            : totalDuration === '—'
-              ? 'End time must be after start time.'
-              : undefined;
+            : startTimeProblem
+              ? startTimeProblem
+              : endTimeProblem
+                ? endTimeProblem
+                : totalDuration === '—'
+                  ? 'End time must be after start time.'
+                  : undefined;
   const isCreateDisabled = isPending || Boolean(blockingReason);
   return (
     <Stack space="space.100">
@@ -242,11 +256,13 @@ function ManualTimeEntry({
         </FormSection>
         <FormSection>
           <Label labelFor="manual-start-time">Start time</Label>
-          <Textfield id="manual-start-time" type="time" value={startTime} onChange={(event: { target: { value?: unknown } }) => onStartTimeChange(String(event.target.value ?? ''))} />
+          <Textfield id="manual-start-time" type="text" placeholder="13:30" defaultValue={initialStartTime} isInvalid={startTimeBlurred && Boolean(startTimeProblem)} onFocus={() => setStartTimeBlurred(false)} onBlur={() => setStartTimeBlurred(true)} onChange={(event: { target: { value?: unknown } }) => onStartTimeChange(String(event.target.value ?? ''))} />
+          {startTimeBlurred && startTimeProblem && <ErrorMessage>{startTimeProblem}</ErrorMessage>}
         </FormSection>
         <FormSection>
           <Label labelFor="manual-end-time">End time</Label>
-          <Textfield id="manual-end-time" type="time" value={endTime} onChange={(event: { target: { value?: unknown } }) => onEndTimeChange(String(event.target.value ?? ''))} />
+          <Textfield id="manual-end-time" type="text" placeholder="13:30" defaultValue={initialEndTime} isInvalid={endTimeBlurred && Boolean(endTimeProblem)} onFocus={() => setEndTimeBlurred(false)} onBlur={() => setEndTimeBlurred(true)} onChange={(event: { target: { value?: unknown } }) => onEndTimeChange(String(event.target.value ?? ''))} />
+          {endTimeBlurred && endTimeProblem && <ErrorMessage>{endTimeProblem}</ErrorMessage>}
         </FormSection>
       </Inline>
       <FormSection>

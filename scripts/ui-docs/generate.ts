@@ -80,7 +80,7 @@ function renderNode(node: ForgeNode | undefined): string {
     case 'FormSection': return `<section class="form-section">${children}</section>`;
     case 'Label': return `<label>${children}</label>`;
     case 'Textfield': {
-      const value = node.props.type === 'password' ? '••••••••••••' : node.props.value ?? '';
+      const value = node.props.type === 'password' ? '••••••••••••' : node.props.value ?? node.props.defaultValue ?? '';
       return `<input class="${node.props.isReadOnly ? 'input--readonly' : ''}" readonly value="${escapeHtml(value)}" />`;
     }
     case 'TextArea': return `<textarea readonly>${escapeHtml(node.props.value ?? '')}</textarea>`;
