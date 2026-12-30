@@ -97,8 +97,6 @@ See [the deployment guide's demo-site recovery steps](deployment.md#3-deploy-and
 npx forge tunnel
 ```
 
-Forge UI Kit returns a controlled `value` late. Use `defaultValue` for fields the user types into, and normalize the value before use.
-
 ## Linting Forge-specific issues
 
 ```bash
@@ -159,3 +157,9 @@ On `main`, semantic-release determines the next semantic version from Convention
 updates `CHANGELOG.md`, `package.json`, and `package-lock.json`, creates a `vX.Y.Z` tag, and
 publishes a GitHub Release. The project remains private and is **not** published to npm. Forge
 deployment remains a separate, manually dispatched workflow.
+
+## Text inputs in Forge UI Kit
+
+Forge UI Kit sends a controlled `value` back to the field after a delay, which can drop characters
+while the user types. For fields the user types into and the app never resets, use `defaultValue`,
+and normalize the typed text before you use it.

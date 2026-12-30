@@ -54,12 +54,31 @@ const baseProps: IssueContextViewProps = {
   },
 };
 
-let forgeDocument: ForgeNode | undefined;
+interface BridgeData {
+  forgeDoc?: ForgeNode;
+  functionKey?: string;
+  payload?: Record<string, unknown>;
+}
 
-// @forge/react sends each committed document over the Forge bridge.
+let forgeDocument: ForgeNode | undefined;
+let invocations: BridgeData[] = [];
+
+const resolverAnswers: Record<string, unknown> = {
+  getIssueTimerState: baseProps.state,
+  createManualTimeEntry: { ok: true, timesheet: { id: 1 } },
+};
+
+// @forge/react sends each committed document over the Forge bridge, and
+// @forge/bridge uses the same bridge for the context and resolver calls.
 const bridge = {
-  callBridge(command: string, data?: { forgeDoc?: ForgeNode }) {
-    if (command === 'reconcile') forgeDocument = data?.forgeDoc;
+  callBridge(command: string, data: BridgeData = {}): unknown {
+    if (command === 'reconcile') forgeDocument = data.forgeDoc;
+    if (command === 'getContext') return { extension: { issue: { key: 'KJ-142' } } };
+    if (command === 'invoke') {
+      invocations.push(data);
+      return resolverAnswers[String(data.functionKey)];
+    }
+    return undefined;
   },
 };
 Object.assign(globalThis, { __bridge: bridge, self: { __bridge: bridge }, IS_REACT_ACT_ENVIRONMENT: false });
@@ -112,6 +131,7 @@ async function fire(id: string, handler: 'onBlur' | 'onFocus'): Promise<void> {
 
 beforeEach(() => {
   forgeDocument = undefined;
+  invocations = [];
 });
 
 describe('IssueContextView manual time fields', () => {
@@ -124,14 +144,18 @@ describe('IssueContextView manual time fields', () => {
     expect(props.type).toBe('text');
     expect(props.defaultValue).toBe(initialTime);
     expect(props.value).toBeUndefined();
+    expect(props.maxLength).toBeUndefined();
   });
 
-  it('keeps the initial start time as the default while the user types', async () => {
+  it.each([
+    ['manual-start-time', 'manualStartTime', '09:00'],
+    ['manual-end-time', 'manualEndTime', '10:30'],
+  ])('keeps the initial default of %s while the user types', async (id, prop, initialTime) => {
     const rerender = await renderView();
     for (const typed of ['133', '1330']) {
-      await rerender({ manualStartTime: typed });
-      expect(field('manual-start-time').props.defaultValue).toBe('09:00');
-      expect(field('manual-start-time').props.value).toBeUndefined();
+      await rerender({ [prop]: typed });
+      expect(field(id).props.defaultValue).toBe(initialTime);
+      expect(field(id).props.value).toBeUndefined();
     }
   });
 
@@ -150,5 +174,28 @@ describe('IssueContextView manual time fields', () => {
 
     await fire(id, 'onFocus');
     expect(errorTexts()).toEqual([]);
+  });
+});
+
+describe('issue context app', () => {
+  it('saves typed times in the normalized form', async () => {
+    // The entry point renders the app when it is imported.
+    await import('../../src/frontend/issue-context/index');
+    for (let attempt = 0; attempt < 50 && findAll((node) => node.type === 'Textfield').length === 0; attempt += 1) {
+      await settle();
+    }
+
+    for (const [id, typed] of [['manual-start-time', '1330'], ['manual-end-time', '1500']]) {
+      (field(id).props.onChange as (event: unknown) => void)({ target: { value: typed } });
+      await settle();
+    }
+    const button = findOne((node) => node.type === 'LoadingButton' && readText(node) === 'Add time');
+    expect(button.props.isDisabled).toBe(false);
+    (button.props.onClick as () => void)();
+    await settle();
+
+    const saves = invocations.filter(({ functionKey }) => functionKey === 'createManualTimeEntry');
+    expect(saves).toHaveLength(1);
+    expect(saves[0].payload).toMatchObject({ startTime: '13:30', endTime: '15:00', duration: '01:30:00' });
   });
 });

@@ -104,9 +104,12 @@ describe('manualTimePeriod', () => {
     expect(manualTimePeriod('2026-08-30', '2330', '0030')?.duration).toBe('01:00:00');
   });
 
-  it('uses the timezone offset at the selected start', () => {
-    expect(manualTimePeriod('2026-08-30', '1330', '1500')?.timezoneOffsetMinutes)
-      .toBe(new Date('2026-08-30T13:30:00').getTimezoneOffset());
+  // jest.config.js sets the timezone to America/New_York.
+  it.each([
+    ['winter', '2026-01-15', 300],
+    ['summer', '2026-07-15', 240],
+  ])('uses the timezone offset of a selected %s date', (_season, date, offset) => {
+    expect(manualTimePeriod(date, '1330', '1500')?.timezoneOffsetMinutes).toBe(offset);
   });
 
   it.each([
