@@ -108,3 +108,11 @@ export function normalizeClockTime(input: string): string | null {
   }
   return `${String(hours).padStart(2, '0')}:${match[2]}`;
 }
+
+/**
+ * Returns the message for a time field that does not hold a time of day,
+ * or `undefined` when `normalizeClockTime` accepts the value.
+ */
+export function describeClockTimeProblem(value: string, fieldName: string): string | undefined {
+  return normalizeClockTime(value) === null ? `Enter the ${fieldName} as 13:30 or 1330.` : undefined;
+}

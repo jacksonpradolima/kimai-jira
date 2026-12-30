@@ -1,4 +1,4 @@
-import { parseDurationToSeconds, formatSecondsAsHHMM, addSecondsToIso, isValidIsoDate, normalizeClockTime } from '../../src/shared/validation';
+import { parseDurationToSeconds, formatSecondsAsHHMM, addSecondsToIso, isValidIsoDate, normalizeClockTime, describeClockTimeProblem } from '../../src/shared/validation';
 
 describe('parseDurationToSeconds', () => {
   it('parses HH:MM format', () => {
@@ -72,4 +72,22 @@ describe('normalizeClockTime', () => {
       expect(normalizeClockTime(input)).toBeNull();
     },
   );
+});
+
+describe('describeClockTimeProblem', () => {
+  it('accepts a typed time', () => {
+    expect(describeClockTimeProblem('1330', 'start time')).toBeUndefined();
+  });
+
+  it('explains an invalid time', () => {
+    expect(describeClockTimeProblem('14:75', 'start time')).toBe('Enter the start time as 13:30 or 1330.');
+  });
+
+  it('explains an empty time', () => {
+    expect(describeClockTimeProblem('', 'end time')).toBe('Enter the end time as 13:30 or 1330.');
+  });
+
+  it('explains an incomplete time', () => {
+    expect(describeClockTimeProblem('13', 'end time')).toBe('Enter the end time as 13:30 or 1330.');
+  });
 });
